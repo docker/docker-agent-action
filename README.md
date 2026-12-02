@@ -107,6 +107,8 @@ To report a vulnerability, see our [Security Policy](SECURITY.md).
 | `xai-api-key`              | xAI API key for Grok models (at least one API key required)                          | No\*     | -              |
 | `nebius-api-key`           | Nebius API key (at least one API key required)                                       | No\*     | -              |
 | `mistral-api-key`          | Mistral API key (at least one API key required)                                      | No\*     | -              |
+| `models-gateway`           | Models gateway address (e.g. Docker AI Gateway); satisfies the API key requirement   | No\*     | -              |
+| `docker-token`             | Docker JWT authenticating to a `docker.com` models gateway                           | No       | -              |
 | `github-token`             | GitHub token for API access                                                          | No       | `github.token` |
 | `timeout`                  | Timeout in seconds for agent execution (0 for no timeout)                            | No       | `0`            |
 | `debug`                    | Enable debug mode with verbose logging (`true`/`false`)                              | No       | `false`        |
@@ -159,7 +161,7 @@ add-prompt-files: "STYLE_GUIDE.md"  # Found via hierarchy search
 
 ## API Keys
 
-**At least one API key is required.** The action validates this at startup and fails fast with a clear error if no API key is provided.
+**At least one API key is required.** The action validates this at startup and fails fast with a clear error if no API key is provided. Alternatively, set `models-gateway` to route all model traffic through a gateway (such as the Docker AI Gateway) — provider API keys then become optional, and `docker-token` supplies the Docker credential for `docker.com` gateways.
 
 Supported providers:
 
@@ -170,6 +172,10 @@ Supported providers:
 - **xAI** (`xai-api-key`): Grok models - [Get API key](https://console.x.ai/)
 - **Nebius** (`nebius-api-key`): Nebius models
 - **Mistral** (`mistral-api-key`): Mistral models - [Get API key](https://console.mistral.ai/)
+
+Gateway routing:
+
+- **Models gateway** (`models-gateway` + `docker-token`): route model calls through a gateway instead of calling providers directly. Sets `DOCKER_AGENT_MODELS_GATEWAY` and `DOCKER_TOKEN` for `docker agent run`; Docker Agent only sends the Docker token to `docker.com` (or loopback) gateways.
 
 ## Permissions
 

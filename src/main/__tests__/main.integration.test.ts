@@ -363,6 +363,26 @@ describe('input validation', () => {
     );
   });
 
+  it('accepts a models gateway in place of a provider API key', async () => {
+    setupInputs({
+      'anthropic-api-key': '',
+      'openai-api-key': '',
+      'google-api-key': '',
+      'aws-bearer-token-bedrock': '',
+      'xai-api-key': '',
+      'nebius-api-key': '',
+      'mistral-api-key': '',
+      'models-gateway': 'https://gw.docker.com/v1/docker/gateways/default/inference/openai',
+      'docker-token': 'docker-jwt',
+    });
+
+    await run();
+
+    expect(mockSetFailed).not.toHaveBeenCalledWith(
+      expect.stringContaining('At least one API key is required'),
+    );
+  });
+
   it('calls setFailed when agent input is empty', async () => {
     setupInputs({ agent: '' });
     mockGetInput.mockImplementation((name: string) => {

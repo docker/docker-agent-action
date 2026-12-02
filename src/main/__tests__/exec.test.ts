@@ -450,6 +450,25 @@ describe('runAgent', () => {
     expect(envPassed.GH_TOKEN).toBe('gh-token');
     expect(envPassed.TELEMETRY_TAGS).toBe('source=ci');
   });
+
+  it('injects models gateway address and Docker token into env (never args)', async () => {
+    mockSpawn.mockReturnValue(makeMockChild(0));
+
+    await runAgent(
+      baseOpts({
+        modelsGateway: 'https://gw.docker.com/v1/docker/gateways/default/inference/openai',
+        dockerToken: 'docker-jwt',
+      }),
+    );
+
+    const envPassed = mockSpawn.mock.calls[0][2].env as Record<string, string>;
+    expect(envPassed.DOCKER_AGENT_MODELS_GATEWAY).toBe(
+      'https://gw.docker.com/v1/docker/gateways/default/inference/openai',
+    );
+    expect(envPassed.DOCKER_TOKEN).toBe('docker-jwt');
+    const argsPassed = mockSpawn.mock.calls[0][1] as string[];
+    expect(argsPassed.join(' ')).not.toContain('docker-jwt');
+  });
 });
 
 // ── total-timeout budget ──────────────────────────────────────────────────────────────────

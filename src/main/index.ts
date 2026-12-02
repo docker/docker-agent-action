@@ -193,6 +193,8 @@ async function run(): Promise<void> {
     const xaiApiKey = core.getInput('xai-api-key');
     const nebiusApiKey = core.getInput('nebius-api-key');
     const mistralApiKey = core.getInput('mistral-api-key');
+    const modelsGateway = core.getInput('models-gateway');
+    const dockerToken = core.getInput('docker-token');
 
     const hasApiKey =
       anthropicApiKey ||
@@ -203,10 +205,11 @@ async function run(): Promise<void> {
       nebiusApiKey ||
       mistralApiKey;
 
-    if (!hasApiKey) {
+    if (!hasApiKey && !modelsGateway) {
       core.setFailed(
         'At least one API key is required. Provide one of: anthropic-api-key, openai-api-key, ' +
-          'google-api-key, aws-bearer-token-bedrock, xai-api-key, nebius-api-key, or mistral-api-key',
+          'google-api-key, aws-bearer-token-bedrock, xai-api-key, nebius-api-key, or mistral-api-key, ' +
+          'or route model traffic through a gateway with models-gateway',
       );
       return;
     }
@@ -356,6 +359,8 @@ async function run(): Promise<void> {
       xaiApiKey,
       nebiusApiKey,
       mistralApiKey,
+      modelsGateway,
+      dockerToken,
       ghToken: resolvedToken,
       telemetryTags,
       verboseLogFile,

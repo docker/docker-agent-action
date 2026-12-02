@@ -106,13 +106,38 @@ jobs:
       - name: Setup credentials
         uses: ./setup-credentials
 
+      # Route model traffic through the Docker AI Gateway instead of a vendor
+      # OpenAI key: mint a short-lived Docker Hub JWT for the public bot (same
+      # pattern as docker/skills CI).
+      - name: Mint Docker AI Gateway token
+        id: gateway-token
+        env:
+          DOCKERPUBLICBOT_READ_PAT: ${{ secrets.DOCKERPUBLICBOT_READ_PAT }}
+          DOCKERPUBLICBOT_USERNAME: ${{ vars.DOCKERPUBLICBOT_USERNAME }}
+        run: |
+          JWT=$(jq -n \
+            --arg username "${DOCKERPUBLICBOT_USERNAME}" \
+            --arg password "${DOCKERPUBLICBOT_READ_PAT}" \
+            '{username: $username, password: $password}' \
+            | curl -fsS -X POST "https://hub.docker.com/v2/users/login" \
+            -H "Content-Type: application/json" \
+            -d @- \
+            | jq -r '.token')
+          if [ -z "$JWT" ] || [ "$JWT" = "null" ]; then
+            echo "::error::Failed to get Docker Hub JWT token"
+            exit 1
+          fi
+          echo "::add-mask::${JWT}"
+          echo "token=${JWT}" >> "$GITHUB_OUTPUT"
+
       - name: Run test
         id: pirate
         uses: ./
         with:
           agent: agentcatalog/pirate
           prompt: "What do we ship today?"
-          openai-api-key: ${{ env.OPENAI_API_KEY_FROM_SSM || secrets.OPENAI_API_KEY }}
+          models-gateway: https://gw.docker.com/v1/docker/gateways/default/inference/openai
+          docker-token: ${{ steps.gateway-token.outputs.token }}
 
       - name: Validate output and exit code
         run: |
@@ -190,6 +215,27 @@ jobs:
       - name: Setup credentials
         uses: ./setup-credentials
 
+      - name: Mint Docker AI Gateway token
+        id: gateway-token
+        env:
+          DOCKERPUBLICBOT_READ_PAT: ${{ secrets.DOCKERPUBLICBOT_READ_PAT }}
+          DOCKERPUBLICBOT_USERNAME: ${{ vars.DOCKERPUBLICBOT_USERNAME }}
+        run: |
+          JWT=$(jq -n \
+            --arg username "${DOCKERPUBLICBOT_USERNAME}" \
+            --arg password "${DOCKERPUBLICBOT_READ_PAT}" \
+            '{username: $username, password: $password}' \
+            | curl -fsS -X POST "https://hub.docker.com/v2/users/login" \
+            -H "Content-Type: application/json" \
+            -d @- \
+            | jq -r '.token')
+          if [ -z "$JWT" ] || [ "$JWT" = "null" ]; then
+            echo "::error::Failed to get Docker Hub JWT token"
+            exit 1
+          fi
+          echo "::add-mask::${JWT}"
+          echo "token=${JWT}" >> "$GITHUB_OUTPUT"
+
       - name: Test should fail on invalid agent
         id: invalid-agent
         continue-on-error: true
@@ -197,7 +243,8 @@ jobs:
         with:
           agent: agentcatalog/nonexistent
           prompt: "This should fail"
-          openai-api-key: ${{ env.OPENAI_API_KEY_FROM_SSM || secrets.OPENAI_API_KEY }}
+          models-gateway: https://gw.docker.com/v1/docker/gateways/default/inference/openai
+          docker-token: ${{ steps.gateway-token.outputs.token }}
 
       - name: Verify invalid agent failed
         run: |
