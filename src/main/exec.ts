@@ -74,6 +74,11 @@ export interface RunAgentOptions {
   mistralApiKey?: string;
   ghToken?: string;
 
+  /** Models gateway address (passed as DOCKER_AGENT_MODELS_GATEWAY env). */
+  modelsGateway?: string;
+  /** Docker token authenticating to a docker.com models gateway (passed as DOCKER_TOKEN env). */
+  dockerToken?: string;
+
   /** Telemetry tags string (passed as TELEMETRY_TAGS env). */
   telemetryTags: string;
 
@@ -242,6 +247,7 @@ function maskSecrets(opts: RunAgentOptions): void {
     opts.nebiusApiKey,
     opts.mistralApiKey,
     opts.ghToken,
+    opts.dockerToken,
   ];
   for (const secret of secrets) {
     if (secret) {
@@ -274,6 +280,10 @@ function buildEnv(opts: RunAgentOptions): Record<string, string> {
   if (opts.nebiusApiKey) env.NEBIUS_API_KEY = opts.nebiusApiKey;
   if (opts.mistralApiKey) env.MISTRAL_API_KEY = opts.mistralApiKey;
   if (opts.ghToken) env.GH_TOKEN = opts.ghToken;
+
+  // Models gateway routing and its Docker credential
+  if (opts.modelsGateway) env.DOCKER_AGENT_MODELS_GATEWAY = opts.modelsGateway;
+  if (opts.dockerToken) env.DOCKER_TOKEN = opts.dockerToken;
 
   // Telemetry
   if (opts.telemetryTags) env.TELEMETRY_TAGS = opts.telemetryTags;

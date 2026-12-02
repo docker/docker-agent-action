@@ -44,6 +44,12 @@ inputs:
   mistral-api-key:
     description: "Mistral API key (at least one API key required)"
     required: false
+  models-gateway:
+    description: "Models gateway address routing model traffic (e.g. the Docker AI Gateway). Sets DOCKER_AGENT_MODELS_GATEWAY. Satisfies the API-key requirement: provider keys become optional when set"
+    required: false
+  docker-token:
+    description: "Docker JWT used to authenticate to a docker.com models gateway (sets DOCKER_TOKEN). Only sent to docker.com or loopback gateways by Docker Agent"
+    required: false
   github-token:
     description: "GitHub token for API access (defaults to GITHUB_TOKEN)"
     required: false
