@@ -51,7 +51,7 @@ inputs:
     description: "GitHub token for API access (defaults to github.token)"
     required: false
   model:
-    description: "Model to use for reviews (e.g., anthropic/claude-sonnet-4-5, openai/gpt-4o)"
+    description: "Model to use for reviews (e.g., anthropic/claude-sonnet-4-6, openai/gpt-4o)"
     required: false
     default: ""
   add-prompt-files:

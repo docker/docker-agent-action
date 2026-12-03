@@ -301,7 +301,7 @@ review after its diff was prepared.
 | `pr-head-sha`              | Selected immutable 40-hex PR head SHA; must be supplied with `pr-base-sha` | No |
 | `pr-base-sha`              | Selected immutable 40-hex PR base SHA; must be supplied with `pr-head-sha` | No |
 | `additional-prompt`        | Additional review guidelines (appended to built-in instructions) | No       |
-| `model`                    | Model override (default: `anthropic/claude-sonnet-4-5`)          | No       |
+| `model`                    | Model override (default: `anthropic/claude-sonnet-4-6`)          | No       |
 | `anthropic-api-key`        | Anthropic API key                                                | No\*     |
 | `openai-api-key`           | OpenAI API key                                                   | No\*     |
 | `google-api-key`           | Google API key (Gemini)                                          | No\*     |

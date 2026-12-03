@@ -22,7 +22,7 @@ on:
         type: string
         default: ""
       model:
-        description: "Model to use (e.g., anthropic/claude-sonnet-4-5)"
+        description: "Model to use (e.g., anthropic/claude-sonnet-4-6)"
         required: false
         type: string
         default: ""

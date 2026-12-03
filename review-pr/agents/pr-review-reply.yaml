@@ -6,8 +6,8 @@ version: "6"
 models:
   sonnet:
     provider: anthropic
-    model: claude-sonnet-4-5
-    max_tokens: 4096
+    model: claude-sonnet-5-5
+    max_tokens: 16000
 
 agents:
   root:
