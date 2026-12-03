@@ -106,29 +106,14 @@ jobs:
       - name: Setup credentials
         uses: ./setup-credentials
 
-      # Route model traffic through the Docker AI Gateway instead of a vendor
-      # OpenAI key: mint a short-lived Docker Hub JWT for the public bot (same
-      # pattern as docker/skills CI).
-      - name: Mint Docker AI Gateway token
+      # Route model traffic through the Docker AI Gateway.
+      # Mint a short-lived Docker Hub token from GitHub's OIDC token via the
+      # repo's Docker Hub OIDC connection — no long-lived PAT involved.
+      - name: Mint Docker AI Gateway token (OIDC)
         id: gateway-token
-        env:
-          DOCKERPUBLICBOT_READ_PAT: ${{ secrets.DOCKERPUBLICBOT_READ_PAT }}
-          DOCKERPUBLICBOT_USERNAME: ${{ vars.DOCKERPUBLICBOT_USERNAME }}
-        run: |
-          JWT=$(jq -n \
-            --arg username "${DOCKERPUBLICBOT_USERNAME}" \
-            --arg password "${DOCKERPUBLICBOT_READ_PAT}" \
-            '{username: $username, password: $password}' \
-            | curl -fsS -X POST "https://hub.docker.com/v2/users/login" \
-            -H "Content-Type: application/json" \
-            -d @- \
-            | jq -r '.token')
-          if [ -z "$JWT" ] || [ "$JWT" = "null" ]; then
-            echo "::error::Failed to get Docker Hub JWT token"
-            exit 1
-          fi
-          echo "::add-mask::${JWT}"
-          echo "token=${JWT}" >> "$GITHUB_OUTPUT"
+        uses: docker/oidc-action@53faf47b21f585eeed21ba4242a32cb5741d6af5 # v0.3.0
+        with:
+          connection_id: ${{ vars.DOCKERHUB_OIDC_CONNECTIONID }}
 
       - name: Run test
         id: pirate
@@ -215,26 +200,13 @@ jobs:
       - name: Setup credentials
         uses: ./setup-credentials
 
-      - name: Mint Docker AI Gateway token
+      # Mint a short-lived Docker Hub token from GitHub's OIDC token via the
+      # repo's Docker Hub OIDC connection — no long-lived PAT involved.
+      - name: Mint Docker AI Gateway token (OIDC)
         id: gateway-token
-        env:
-          DOCKERPUBLICBOT_READ_PAT: ${{ secrets.DOCKERPUBLICBOT_READ_PAT }}
-          DOCKERPUBLICBOT_USERNAME: ${{ vars.DOCKERPUBLICBOT_USERNAME }}
-        run: |
-          JWT=$(jq -n \
-            --arg username "${DOCKERPUBLICBOT_USERNAME}" \
-            --arg password "${DOCKERPUBLICBOT_READ_PAT}" \
-            '{username: $username, password: $password}' \
-            | curl -fsS -X POST "https://hub.docker.com/v2/users/login" \
-            -H "Content-Type: application/json" \
-            -d @- \
-            | jq -r '.token')
-          if [ -z "$JWT" ] || [ "$JWT" = "null" ]; then
-            echo "::error::Failed to get Docker Hub JWT token"
-            exit 1
-          fi
-          echo "::add-mask::${JWT}"
-          echo "token=${JWT}" >> "$GITHUB_OUTPUT"
+        uses: docker/oidc-action@53faf47b21f585eeed21ba4242a32cb5741d6af5 # v0.3.0
+        with:
+          connection_id: ${{ vars.DOCKERHUB_OIDC_CONNECTIONID }}
 
       - name: Test should fail on invalid agent
         id: invalid-agent
