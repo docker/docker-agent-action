@@ -829,35 +829,39 @@ jobs:
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::ORG_MEMBERSHIP_TOKEN is not set — org membership check cannot run (ensure id-token: write permission is configured)"
-            echo "authorized=false" >> $GITHUB_OUTPUT
-            exit 0
+            echo "authorized=error" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
-          # Check org membership with explicit error handling
-          if ! RESPONSE=$(gh api "orgs/$ORG/members/$USERNAME" --silent -i 2>/dev/null); then
-            echo "authorized=false" >> $GITHUB_OUTPUT
-            echo "⏭️ API call failed or @$USERNAME is not a $ORG org member — not authorized"
-            exit 0
-          fi
-          # Verify response starts with HTTP status line before parsing
-          if ! echo "$RESPONSE" | head -1 | grep -q '^HTTP/'; then
-            echo "::warning::Unexpected API response format"
-            echo "authorized=false" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          # Extract status code from HTTP/1.1 204 No Content format
-          STATUS=$(echo "$RESPONSE" | head -1 | grep -oP 'HTTP/[0-9.]+ \K[0-9]+')
-          if [ -z "$STATUS" ]; then
-            echo "::warning::Failed to extract HTTP status code"
-            echo "authorized=false" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-          if [ "$STATUS" = "204" ]; then
-            echo "authorized=true" >> $GITHUB_OUTPUT
-            echo "✅ @$USERNAME is a $ORG org member — authorized"
-          else
-            echo "authorized=false" >> $GITHUB_OUTPUT
-            echo "⏭️ @$USERNAME is not a $ORG org member — not authorized"
-          fi
+          # Check org membership. Only a 204 (a member) or a 404 (not a member; gh follows the 302 a
+          # private membership can give to /public_members) is an answer. Anything else (a 403 rate
+          # limit, a 401, a 5xx, no response) says nothing about the user: retry, and if it still
+          # fails, fail the step without telling a member they are not one.
+          err_file="$(mktemp)"
+          trap 'rm -f "$err_file"' EXIT
+          for attempt in 1 2 3; do
+            RESPONSE=$(gh api "orgs/$ORG/members/$USERNAME" --silent -i 2>"$err_file") || true
+            STATUS=$(printf '%s\n' "$RESPONSE" | head -1 | grep -oP '^HTTP/[0-9.]+ \K[0-9]+' || true)
+            case "$STATUS" in
+              204)
+                echo "authorized=true" >> "$GITHUB_OUTPUT"
+                echo "✅ @$USERNAME is a $ORG org member — authorized"
+                exit 0
+                ;;
+              404)
+                echo "authorized=false" >> "$GITHUB_OUTPUT"
+                echo "⏭️ @$USERNAME is not a $ORG org member — not authorized"
+                exit 0
+                ;;
+            esac
+            REASON=$(tr '\n' ' ' < "$err_file" | cut -c1-300)
+            echo "::warning::Org membership check for @$USERNAME failed (attempt $attempt of 3, HTTP ${STATUS:-none}): ${REASON:-no error output}"
+            if [ "$attempt" -lt 3 ]; then
+              sleep $((attempt * 10))
+            fi
+          done
+          echo "authorized=error" >> "$GITHUB_OUTPUT"
+          echo "::error::Could not check whether @$USERNAME is a $ORG org member (last HTTP status: ${STATUS:-none}); not replying. A 403 here is usually ORG_MEMBERSHIP_TOKEN's rate limit."
+          exit 1
 
       - name: Notify unauthorized user
         if: steps.check.outputs.is_agent == 'true' && steps.auth.outputs.authorized == 'false'
@@ -869,10 +873,11 @@ jobs:
           PR_NUMBER: ${{ steps.feedback.outputs.pr-number }}
           ROOT_COMMENT_ID: ${{ steps.check.outputs.root_comment_id }}
           AUTHOR: ${{ steps.feedback.outputs.comment-author }}
+          ORG: docker
         run: |
 
           jq -n \
-            --arg body "Sorry @$AUTHOR, conversational replies are currently available to repository collaborators only. Your feedback has still been captured and will be used to improve future reviews.
+            --arg body "Sorry @$AUTHOR, conversational replies are currently available to members of the $ORG organization only. Your feedback has still been captured and will be used to improve future reviews.
 
           <!-- docker-agent-review-reply -->" \
             --argjson reply_to "$ROOT_COMMENT_ID" \
