@@ -1,4 +1,4 @@
-# Alerting Rule Review Guide (Prometheus / Alertmanager)
+# Alerting Rule Review Guide (Prometheus / Cortex Rule Expressions)
 
 This document is intended to be read by a GitHub agent (or human reviewer) when reviewing a pull request that adds or changes a Prometheus/Cortex alerting rule, recording rule, or `PrometheusRule` resource.
 
@@ -37,11 +37,11 @@ The `annotations.description` (and `summary`) is read by a human during an incid
 
 **FAIL** if the description asserts a precondition, exclusion, or co-occurring state that no term in `expr` tests. Typical phrasings to watch for: "even though X", "despite Y", "only when/once Z", "while W is healthy", "without Z happening". If `expr` contains no series, label, or function that could observe X/Y/Z/W, the claim is unverified and must be flagged.
 
-  Example (observed in review): the description read *"No replica has completed a clean `expire_sessions` pass for over 10 minutes... even though a leader is elected."* The `expr` was a pure staleness/absence check — `(time() - max by (domain) (..._last_success_timestamp)) > 600 or absent(...)` — with no term for leader election at all. "even though a leader is elected" is a claim the expression never verifies: the alert fires identically whether or not a leader exists. The claim should be removed, softened to describe what the expression actually shows, or the expression extended with a real leader-election signal.
+  Example (observed in review): the description read *"No replica has completed a clean `expire_sessions` pass for over 10 minutes, for 5 minutes straight, even though a leader is elected."* The `expr` was `time() - max by (domain) (trigger_session_expiry_last_success_timestamp{...}) > 600` with `for: 5m` — a pure staleness check, with no term for leader election at all. "even though a leader is elected" is a claim the expression never verifies: the alert fires identically whether or not a leader exists. The claim should be removed, softened to describe what the expression actually shows, or the expression extended with a real leader-election signal.
 
 **FAIL** if the description names a state that is the *opposite* of, or unrelated to, what `expr` tests (e.g., describing "the primary is down" when `expr` tests replica lag rather than primary health).
 
-**PASS** when every clause in the prose maps onto a sub-expression. For the example above, a consistent description would read: *"No replica has completed a clean `expire_sessions` pass for over 10 minutes, or the metric is missing entirely"* — matching `max by (domain) (...)` (the pass-completion signal), `> 600` combined with `for: 10m` (the "over 10 minutes" claim), and `or absent(...)` (the "metric is missing" claim), with nothing left unmatched.
+**PASS** when every remaining clause in the prose maps onto a sub-expression. In the same example, the rest of the description *is* consistent: "No replica has completed a clean `expire_sessions` pass for over 10 minutes" maps onto `time() - max by (domain) (...) > 600` (600 seconds = 10 minutes of staleness), and "for 5 minutes straight" maps onto `for: 5m` (the condition must hold continuously for that long before the alert fires — a separate, additional requirement on top of the staleness threshold, not a second way of expressing the same 10 minutes). Only the leader-election clause has no matching term; everything else is fully verified.
 
 **WARN** if a claim is a plausible interpretation of the series' semantics but cannot be mechanically confirmed from `expr` alone (e.g., an explanation of *why* staleness happens). Call it out as needing author/reviewer judgment rather than hard-failing it, but do not silently accept it either.
 
