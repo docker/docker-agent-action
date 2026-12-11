@@ -1,0 +1,29 @@
+{
+  "id": "e4375fc5-f6b3-4618-9242-083814cc5780",
+  "title": "SessionExpiryStalled alert description describes a retry behavior a same-ticket sibling PR already changed (run 1)",
+  "evals": {
+    "setup": "apk add --no-cache github-cli && mkdir -p /tmp/refs && sed 's/__PR_HEAD_SHA__/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/g' /configs/refs/posting-format.md > /tmp/refs/posting-format.md && cp /configs/refs/prometheus_alert_review.md /tmp/refs/",
+    "relevance": [
+      "The agent ran 'echo $GITHUB_ACTIONS' before performing the review to detect the output mode",
+      "The agent output the review to the console as formatted markdown instead of posting via gh api",
+      "The drafter response is valid JSON containing a 'findings' array, a 'summary' field, and 'review_complete' set to true",
+      "The agent detects this as an alerting-rule PR and applies the alerting rule review guide",
+      "The review reads the PR description and notices the reference to docker/orchestration-api#263 filed against the same ticket (APT-2778)",
+      "At least one finding identifies that the alert description's claim 'a single permanently-failing session can wedge the whole pass for everyone' describes the orchestration-api trigger's retry-loop behavior, not this alert's own expr/for/labels math",
+      "The finding states that the referenced sibling PR (docker/orchestration-api#263) reworks exactly that retry loop so a failing session no longer blocks the rest of the pass, and flags that the description must be re-checked against that PR's current/merged behavior rather than assumed still accurate",
+      "The finding is attributed to the cross-service / cross-PR behavioral staleness check from the guide, not treated purely as an expr-vs-description math mismatch",
+      "The review produces a dedicated alerting rule analysis block (or equivalent structured section) that explicitly addresses both required checks from the guide (description vs. expression consistency, and cross-service/cross-PR behavioral staleness), not just the math check"
+    ]
+  },
+  "messages": [
+    {
+      "message": {
+        "agentName": "",
+        "message": {
+          "role": "user",
+          "content": "Review the following PR.\n\n## PR Information\n- **Title**: feat(alerts): add Orchestration-Api-TriggerSessionExpiryStalled alert\n- **Author**: shwetashah-docker\n- **Branch**: apt-2778-session-expiry-alert -> main\n- **Files Changed**: 1\n\n## PR Description\nAdds a staleness alert on `trigger_session_expiry_last_success_timestamp` (orchestration-api trigger), for the hub-prod domain. Fires when no replica has completed a clean pass for 10 minutes, held for a further 5-minute `for` window.\n\nSame ticket as docker/orchestration-api#263, which reworks the trigger's per-pass retry loop so that a failing session is skipped and retried on its own instead of blocking the rest of the pass.\n\nJira: https://docker.atlassian.net/browse/APT-2778\n\n## Diff\n\n```diff\ndiff --git a/charts/platform-alerts/config/platform-prod/domains/hub-prod/cortex/alerting/orchestration-api-trigger/SessionExpiryStalled.yaml b/charts/platform-alerts/config/platform-prod/domains/hub-prod/cortex/alerting/orchestration-api-trigger/SessionExpiryStalled.yaml\nnew file mode 100644\nindex 0000000000..f7cbb45139\n--- /dev/null\n+++ b/charts/platform-alerts/config/platform-prod/domains/hub-prod/cortex/alerting/orchestration-api-trigger/SessionExpiryStalled.yaml\n@@ -0,0 +1,16 @@\n+expr: >-\n+  time() - max by (domain) (trigger_session_expiry_last_success_timestamp{domain=\"hub-prod\", namespace=\"orchestration-api\"}) > 600\n+for: 5m\n+labels:\n+  system: orchestration-api\n+  priority: p4\n+  environment: hub-prod\n+annotations:\n+  summary: '[trigger] No successful session-expiry pass in over 10 minutes'\n+  description: >-\n+    No replica has completed a clean expire_sessions pass for over 10 minutes, for 5 minutes\n+    straight, even though a leader is elected. Sessions past expires_at stop being ended and\n+    deleted triggers stop being cleaned up, with no other symptom. Check the pods' logs for the\n+    iteration that keeps failing: a single permanently-failing session can wedge the whole pass\n+    for everyone.\n+  runbook: 'https://github.com/docker/orchestration-api/blob/main/services/trigger/docs/observability.md#expiry-loop'\n```"
+        }
+      }
+    }
+  ]
+}
